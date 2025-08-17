@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Εντοπισμός Κακοποιητικής Γλώσσας – Δραστηριότητα</title>
+  <style>
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+    :root{
+      --bg:#0f172a; --panel:#0b1020; --panel-2:#0b0f1c;
+      --text:#e5e7eb; --muted:#cbd5e1; --accent:#22d3ee; --accent-2:#a78bfa;
+      --border:#1f2937; --ok:#16a34a; --warn:#f59e0b; --bad:#ef4444;
+      --shadow:0 12px 34px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji";color:var(--text);background:radial-gradient(1400px 900px at 20% -10%, #1e293b 0%, #0f172a 55%, #0b1228 100%)}
+    .wrapper{max-width:1100px;margin:32px auto 64px;padding:0 18px}
+    header{background:linear-gradient(135deg,#0ea5e9 0%,#22d3ee 40%,#a78bfa 100%);color:#0b1228;border-radius:18px;padding:20px 18px;box-shadow:var(--shadow)}
+    header h1{margin:0 0 6px;font-size:clamp(22px,3.3vw,34px)}
+    header p{margin:0;opacity:.9}
+    .credit{margin-top:6px;font-size:14px;opacity:.95;font-weight:600}
+    .page-footer{margin:16px 0 0;padding:14px 16px;color:var(--muted);font-size:14px;text-align:center;border:1px dashed var(--border);border-radius:12px;background:linear-gradient(180deg,#0b1020,#0b0f1c)}
+
+    /* Tabs + lang + theme */
+    .toolbar-top{display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .tab{border:1px solid var(--border);background:linear-gradient(180deg,#0b1020,#0b0f1c);color:var(--text);border-radius:999px;padding:8px 12px;cursor:pointer;font-weight:700}
+    .tab.active{background:linear-gradient(135deg,#22d3ee,#a78bfa);color:#020617;border-color:transparent}
+    .lang{margin-left:auto;border:1px solid var(--border);background:linear-gradient(180deg,#0b1020,#0b0f1c);color:#fff;border-radius:10px;padding:8px 10px}
+    .mode-btn{
+      border:1px solid var(--border);
+      background:linear-gradient(180deg,var(--panel),var(--panel-2));
+      color:var(--text); border-radius:999px; padding:8px 12px;
+      font-weight:700; cursor:pointer;
+    }
+    .iframe-full{width:100%;height:72vh;border:0;border-radius:18px;background:white}
+
+    .controls{display:grid;grid-template-columns:1fr auto auto;gap:10px;margin:14px 0}
+    .controls .row{display:flex;gap:10px;flex-wrap:wrap}
+    select,button,.toggle{border:1px solid var(--border);background:linear-gradient(180deg,#0b1020,#0b0f1c);color:var(--text);border-radius:12px;padding:10px 12px;box-shadow:inset 0 1px 1px rgba(255,255,255,.05)}
+    select{min-width:260px}
+    /* Ensure dropdown options are visible across themes/browsers */
+    option{color:#0b1228;background:#ffffff}
+    button{cursor:pointer}
+    button.primary{background:linear-gradient(135deg,#22d3ee,#a78bfa);color:#020617;border:0;font-weight:800}
+    button.ghost{background:transparent}
+    /* Hide stats line completely (per your request) */
+    .stats{font-size:14px;color:var(--muted);align-self:center;display:none!important}
+
+    .panel{background:linear-gradient(180deg,#0b1020 0%,#0b0f1c 100%);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow)}
+    .text-area{padding:18px 18px 6px;line-height:1.9;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+    .paragraph{margin:0 0 14px}
+    .token{padding:1px 2px;border-radius:6px;transition:background-color .12s,border-color .12s,box-shadow .12s;user-select:none;-webkit-user-select:none}
+    .token.word{cursor:pointer}
+    .token.word:hover{outline:1px dashed rgba(255,255,255,.15)}
+    .token.word.selected{background:rgba(245,158,11,.35);outline:2px solid rgba(245,158,11,.85);box-shadow:inset 0 -1px 0 rgba(245,158,11,.65)}
+    .token.word.solution{background:rgba(22,163,74,.33);outline:2px solid rgba(22,163,74,.85);box-shadow:inset 0 -1px 0 rgba(22,163,74,.6)}
+    .token.word.solution.hint{outline:3px dashed rgba(34,197,94,.9);background:rgba(22,163,74,.18)}
+    .token.word.solution.selected{background:rgba(245,158,11,.35)!important;outline:2px solid rgba(245,158,11,.9)!important;box-shadow:inset 0 -1px 0 rgba(245,158,11,.65)!important}
+    .token.word.selected.good{background:rgba(34,197,94,.35)!important;outline:2px solid rgba(34,197,94,.9)!important;box-shadow:inset 0 -1px 0 rgba(34,197,94,.6)!important}
+    .token.word.selected.bad{background:rgba(239,68,68,.35)!important;outline:2px solid rgba(239,68,68,.9)!important;box-shadow:inset 0 -1px 0 rgba(239,68,68,.6)!important}
+    .legend{display:flex;gap:12px;padding:10px 16px;border-top:1px solid var(--border);color:var(--muted);font-size:14px}
+    .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:linear-gradient(180deg,#0b1020,#0b0f1c);border-radius:999px;padding:6px 10px}
+    .dot{width:10px;height:10px;border-radius:999px}
+    .dot.sel{background:#f59e0b}
+    .dot.sol{background:#16a34a}
+
+    details{border-top:1px solid var(--border);padding:10px 16px}
+    details summary{cursor:pointer;color:var(--muted)}
+    .teacher{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
+    textarea.code{width:100%;min-height:120px;border:1px solid var(--border);background:#0a0f1e;color:var(--text);border-radius:10px;padding:10px;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace}
+
+    /* LIGHT THEME OVERRIDES */
+    body.theme-light{
+      --bg:#ffffff; --panel:#ffffff; --panel-2:#ffffff;
+      --text:#0b1228; --muted:#334155; --border:#e5e7eb;
+      --shadow:0 8px 20px rgba(0,0,0,.08);
+    }
+    body.theme-light{ background:radial-gradient(1400px 900px at 20% -10%, #f1f5f9 0%, #ffffff 55%, #ffffff 100%); }
+    body.theme-light header{ background:#e2e8f0; color:#0b1228; box-shadow:var(--shadow); }
+    body.theme-light .tab,
+    body.theme-light select,
+    body.theme-light button,
+    body.theme-light .panel,
+    body.theme-light .chip{
+      background:#ffffff; color:#0b1228; border:1px solid var(--border);
+      box-shadow:inset 0 1px 1px rgba(0,0,0,.02);
+    }
+    body.theme-light .tab.active,
+    body.theme-light button.primary{
+      background:linear-gradient(135deg,#22d3ee,#a78bfa);
+      color:#020617; border:0;
+    }
+    body.theme-light .page-footer{ background:#ffffff; color:#334155; border-color:var(--border); }
+    body.theme-light .token.word.selected{
+      background:rgba(251,191,36,.32);
+      outline:2px solid rgba(217,119,6,.9);
+      box-shadow:inset 0 -1px 0 rgba(217,119,6,.6);
+    }
+    body.theme-light .token.word.solution{
+      background:rgba(134,239,172,.32);
+      outline:2px solid rgba(22,163,74,.9);
+      box-shadow:inset 0 -1px 0 rgba(22,163,74,.6);
+    }
+    body.theme-light .token.word.selected.good{
+      background:rgba(134,239,172,.32)!important; outline:2px solid rgba(34,197,94,.9)!important;
+    }
+    body.theme-light .token.word.selected.bad{
+      background:rgba(252,165,165,.32)!important; outline:2px solid rgba(239,68,68,.9)!important;
+    }
+    body.theme-light option{ color:#0b1228; background:#ffffff; }
+
+    @media (max-width:800px){ .controls{grid-template-columns:1fr 1fr;grid-auto-rows:auto} }
+
+    @media print{
+      body{background:white;color:black}
+      header{background:#e2e8f0;color:black;box-shadow:none}
+      .panel{border:1px solid #cbd5e1;box-shadow:none}
+      .token.word.selected{background:#fde68a}
+      .token.word.solution{background:#bbf7d0}
+      .token.word.solution.hint{outline:2px dashed #22c55e}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <header>
+      <h1 id="hdrTitle">Εντοπισμός Κακοποιητικής Γλώσσας</h1>
+      <div id="creditLine" class="credit"></div>
+      <p id="hdrIntro">Διάβασε το κείμενο και <strong>πάτησε ή σύρε</strong> πάνω από τις λέξεις που θεωρείς κακοποιητικές. Δουλεύει με ποντίκι, αφή ή γραφίδα.</p>
+    </header>
+
+    <!-- Tabs + Lang + Theme -->
+    <div class="toolbar-top">
+      <nav class="tabs" role="tablist" aria-label="Σελίδες">
+        <button id="tab-activity" class="tab active" role="tab" aria-selected="true" aria-controls="section-activity" type="button">Δραστηριότητα</button>
+        <button id="tab-table" class="tab" role="tab" aria-selected="false" aria-controls="section-table" type="button">Πίνακας</button>
+      </nav>
+      <label class="sr-only" for="langSelect">Γλώσσα</label>
+      <select id="langSelect" class="lang" title="Language">
+        <option value="el">Ελληνικά</option>
+        <option value="en">English</option>
+      </select>
+      <button id="btnTheme" class="mode-btn" type="button" aria-pressed="false" title="Dark / Light">☀️ Light</button>
+    </div>
+
+    <!-- Page 1: Activity -->
+    <section id="section-activity" role="tabpanel" aria-labelledby="tab-activity">
+      <div class="controls">
+        <div class="row">
+          <label id="lblText" for="textSelect">Κείμενο:</label>
+          <select id="textSelect" title="Επιλογή κειμένου"></select>
+          <button id="btnReset" class="ghost" title="Καθαρισμός επιλογών">Επαναφορά</button>
+        </div>
+        <div class="row">
+          <button id="btnCheck" class="primary" title="Έλεγχος απάντησης">Έλεγχος</button>
+          <button id="btnReveal" title="Εμφάνιση/Απόκρυψη λύσεων">Λύσεις</button>
+        </div>
+        <div class="stats" id="stats">—</div>
+      </div>
+
+      <div class="panel" id="panel">
+        <div id="textArea" class="text-area" aria-live="polite"></div>
+        <div class="legend">
+          <span class="chip"><span class="dot sel"></span> <span id="lgSel">Επιλογή μαθητή</span></span>
+          <span class="chip"><span class="dot sol"></span> <span id="lgSol">Σωστή φράση</span></span>
+        </div>
+        <details style="display:none">
+          <summary>Λειτουργία εκπαιδευτικού (προαιρετικά)</summary>
+          <div class="teacher">
+            <textarea class="code" id="exportBox" readonly></textarea>
+            <div style="display:flex;flex-direction:column;gap:8px;min-width:140px">
+              <button id="btnExport">Εξαγωγή προόδου</button>
+              <button id="btnCopy">Αντιγραφή</button>
+            </div>
+          </div>
+          <p class="footer">Σημ.: Το αρχείο λειτουργεί <strong>offline</strong>. Οι λύσεις είναι ενσωματωμένες. Η εξαγωγή περιλαμβάνει επιλογές μαθητή και σκορ.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- Page 2: Table -->
+    <section id="section-table" style="display:none" role="tabpanel" aria-labelledby="tab-table">
+      <div class="panel">
+        <iframe id="tableFrame" class="iframe-full" title="Πίνακας / Table"></iframe>
+      </div>
+
+      <!-- Embedded table HTML: EL & EN -->
+      <script type="text/plain" id="tableSrc-el"><!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Πίνακας Κακοποιητικής Γλώσσας – Παραδείγματα</title>
+<style>
+  :root {
+    --bg:#0f172a; --text:#e5e7eb; --muted:#cbd5e1; --border:#1f2937; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --c1:#d7263d; --c2:#ef476f; --c3:#f78c6b; --c4:#f9844a; --c5:#c2185b;
+    --c6:#9c27b0; --c7:#6a4c93; --c8:#3a86ff; --c9:#219ebc; --c10:#00b894;
+    --c11:#2a9d8f; --c12:#118ab2; --c13:#fb5607; --c14:#ff006e; --c15:#8d99ae;
+    --c16:#6d28d9; --c17:#4a4e69; --c18:#3d405b; --c19:#457b9d; --c20:#e63946; --c21:#7b2cbf; --c22:#1d3557;
+  }
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:var(--text);background:radial-gradient(1200px 800px at 20% 0%, #1e293b 0%, #0f172a 55%, #0b1228 100%)}
+  .wrapper{max-width:1100px;margin:40px auto 80px;padding:0 20px}
+  header{background:linear-gradient(135deg,#0ea5e9,#22d3ee 40%,#a78bfa);color:#0b1228;border-radius:18px;padding:24px 22px;box-shadow:var(--shadow)}
+  header h1{margin:0 0 6px;font-size:clamp(22px,3.5vw,36px)} header p{margin:0;opacity:.85}
+  .toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0 10px}
+  .search{flex:1 1 320px;background:#0b1020;border:1px solid var(--border);border-radius:12px;padding:10px 14px;color:#e5e7eb;outline:none}
+  .count{opacity:.7;font-size:14px}
+  .panel{background:linear-gradient(180deg,#0b1020,#0b0f1c);border:1px solid var(--border);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}
+  thead th{text-align:left;padding:14px 16px;background:linear-gradient(180deg,#0f172a,#0b1020);position:sticky;top:0;z-index:5;border-bottom:1px solid var(--border);font-weight:700}
+  tbody td{padding:14px 16px;border-bottom:1px solid var(--border);vertical-align:top}
+  tbody tr:nth-child(odd) td{background:#0b1020}
+  tbody tr:nth-child(even) td{background:#0b0f1c}
+  .badge{display:inline-block;padding:6px 10px;border-radius:999px;font-weight:700;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.25);box-shadow:inset 0 -1px 0 rgba(255,255,255,.15), 0 2px 8px rgba(0,0,0,.25);white-space:nowrap}
+  ul.examples{margin:0;padding-left:18px} ul.examples li{margin:6px 0}
+  footer{color:#cbd5e1;font-size:13px;margin-top:14px;padding:12px 16px 20px;line-height:1.6}
+  footer a{color:#22d3ee}
+  @media print{
+    body{background:white;color:black}
+    header{color:black;background:#e2e8f0;box-shadow:none}
+    .toolbar{display:none!important}
+    .panel{border:1px solid #cbd5e1;box-shadow:none}
+    thead th{background:#f1f5f9!important;color:#111827}
+    tbody tr:nth-child(odd) td{background:white!important}
+    tbody tr:nth-child(even) td{background:#f8fafc!important}
+    .badge{color:white!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    footer{color:#334155}
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+<header>
+  <h1>Πίνακας Κακοποιητικής Γλώσσας – Παραδείγματα</h1>
+  <p>Κατηγορίες, περιγραφές και ενδεικτικές φράσεις για αναγνώριση κακοποιητικών μοτίβων λόγου στην καθημερινή επικοινωνία.</p>
+</header>
+
+<div class="toolbar" role="region" aria-label="Εργαλεία πίνακα">
+  <input id="q" class="search" type="search" placeholder="Αναζήτηση σε κατηγορίες, περιγραφές και παραδείγματα…" aria-label="Αναζήτηση" />
+  <span id="count" class="count" aria-live="polite"></span>
+</div>
+
+<div class="panel">
+  <table id="abuse-table" aria-describedby="count">
+    <thead><tr><th style="width:26%">Κατηγορία</th><th style="width:34%">Περιγραφή</th><th>Παραδείγματα φράσεων</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge" style="background:#d7263d">Ύβρεις / Προσβολές</span></td><td>Άμεσες λεκτικές επιθέσεις που μειώνουν την αξία του ατόμου.</td><td><ul class="examples"><li>«Είσαι βλάκας.»</li><li>«Είσαι σκουπίδι.»</li><li>«Δεν αξίζεις τίποτα.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#ef476f">Υποτιμητικά σχόλια</span></td><td>Σχόλια που απαξιώνουν ή μειώνουν συστηματικά.</td><td><ul class="examples"><li>«Καλά, πάλι λάθος έκανες.»</li><li>«Μόνο αυτό μπορείς;»</li><li>«Είσαι εντελώς άχρηστος σε αυτά.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#f78c6b">Ειρωνεία / Σαρκασμός</span></td><td>«Αστεία» ή σχόλια με σκοπό την απαξίωση.</td><td><ul class="examples"><li>«Μπράβο, μεγαλοφυΐα!»</li><li>«Σίγουρα θα σε πάρουν σοβαρά με αυτά που λες.»</li><li>«Φοβερή ιδέα… για παιδάκια του δημοτικού.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#f9844a">Χλευασμός / Εξευτελισμός</span></td><td>Γελοιοποίηση μπροστά σε άλλους ή δημόσια έκθεση.</td><td><ul class="examples"><li>«Δείτε τον, δεν ξέρει ούτε να μιλήσει.»</li><li>«Έγινες νούμερο.»</li><li>«Γελάει όλος ο κόσμος μαζί σου.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#c2185b">Απειλές</span></td><td>Ρητές δηλώσεις που προκαλούν φόβο και εκφοβισμό.</td><td><ul class="examples"><li>«Θα σε κάνω να το μετανιώσεις.»</li><li>«Αν φύγεις, θα δεις τι θα πάθεις.»</li><li>«Ξέρεις τι μπορώ να σου κάνω.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#9c27b0">Έμμεσες απειλές</span></td><td>Υπαινικτική γλώσσα που δημιουργεί κλίμα φόβου.</td><td><ul class="examples"><li>«Θα δεις τι θα γίνει…»</li><li>«Δεν θα σου βγει σε καλό.»</li><li>«Καλύτερα να προσέχεις.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#6a4c93">Χειριστική γλώσσα</span></td><td>Πρόκληση ενοχής ή φόβου για έλεγχο της συμπεριφοράς.</td><td><ul class="examples"><li>«Αν μ’ αγαπούσες, δεν θα μου πήγαινες κόντρα.»</li><li>«Εξαιτίας σου είμαι δυστυχισμένος.»</li><li>«Με απογοητεύεις επίτηδες.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#3a86ff">Υπονόμευση ικανοτήτων</span></td><td>Συνεχής αμφισβήτηση δεξιοτήτων και νοημοσύνης.</td><td><ul class="examples"><li>«Χωρίς εμένα δεν θα τα κατάφερνες ποτέ.»</li><li>«Δεν μπορείς να σκεφτείς μόνος σου.»</li><li>«Δεν ξέρεις ούτε τα βασικά.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#219ebc">Απαξίωση συναισθημάτων</span></td><td>Άρνηση, γελοιοποίηση ή υποτίμηση των συναισθημάτων.</td><td><ul class="examples"><li>«Σταμάτα να κλαις σαν μωρό.»</li><li>«Δεν έχεις λόγο να στεναχωριέσαι.»</li><li>«Υπερβάλλεις / τα φαντάζεσαι.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#00b894">Μειωτικά σχόλια για εμφάνιση</span></td><td>Κριτική στην εξωτερική εικόνα με σκοπό την απαξίωση.</td><td><ul class="examples"><li>«Έχεις γίνει χάλια.»</li><li>«Κανείς δεν θα σε θέλει έτσι.»</li><li>«Έχεις γίνει σαν σκιάχτρο.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#2a9d8f">Συνεχής διακοπή / σίγαση</span></td><td>Άρνηση χώρου στον λόγο και συστηματικές διακοπές.</td><td><ul class="examples"><li>«Σκάσε επιτέλους.»</li><li>«Δεν ξέρεις τι λες.»</li><li>Συνεχής διακοπή στη διάρκεια συζήτησης.</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#118ab2">Υποτίμηση επιτευγμάτων</span></td><td>Άρνηση αναγνώρισης προσπάθειας και επιτυχιών.</td><td><ul class="examples"><li>«Σιγά το κατόρθωμα.»</li><li>«Αυτό το κάνουν όλοι.»</li><li>«Δεν ήταν και τίποτα σπουδαίο.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#fb5607">Ρατσιστικές / σεξιστικές εκφράσεις</span></td><td>Υποτιμητικά στερεότυπα για φύλο, καταγωγή, κ.ά.</td><td><ul class="examples"><li>«Οι γυναίκες δεν κάνουν για αυτή τη δουλειά.»</li><li>«Όλοι οι … είναι τεμπέληδες.»</li><li>«Καλά, τι περιμένεις από κάποιον σαν κι εσένα;»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#ff006e">Συγκρίσεις με άλλους</span></td><td>Επίτηδες μειωτικές συγκρίσεις για δημιουργία κατωτερότητας.</td><td><ul class="examples"><li>«Ο αδερφός σου είναι πιο ικανός.»</li><li>«Δες οι άλλοι τι κάνουν, εσύ τίποτα.»</li><li>«Κανείς άλλος δεν αποτυγχάνει έτσι.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#8d99ae">Προσβλητική «πλάκα»</span></td><td>Σαρκασμός με πρόσχημα το χιούμορ.</td><td><ul class="examples"><li>«Αστειεύομαι, μη θίγεσαι… αλλά είσαι λίγο χαζούλης.»</li><li>«Ένα αστείο ήταν, χαλάρωσε.»</li><li>«Δεν αντέχεις καθόλου χιούμορ.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#6d28d9">Gaslighting</span></td><td>Αμφισβήτηση της πραγματικότητας και διαστρέβλωση γεγονότων.</td><td><ul class="examples"><li>«Δεν έγινε ποτέ αυτό.»</li><li>«Τα φαντάζεσαι όλα.»</li><li>«Είσαι υπερβολικός / τρελός.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#4a4e69">Αγνόηση / αποσιώπηση</span></td><td>Σκόπιμη αποφυγή επικοινωνίας ως μέσο ελέγχου.</td><td><ul class="examples"><li>Σκόπιμη σιωπή για να «τιμωρήσει» τον άλλο.</li><li>«Δεν αξίζεις να σου μιλήσω.»</li><li>Απότομη διακοπή συνομιλίας / ghosting.</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#3d405b">Περιφρόνηση / υποτιμητικός τόνος</span></td><td>Μη λεκτικές εκφράσεις ή τόνος που απαξιώνει.</td><td><ul class="examples"><li>Ειρωνικό γέλιο / σηκωμένα φρύδια.</li><li>«Άσε μας τώρα…»</li><li>Κοροϊδευτικός τόνος.</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#457b9d">Διαρκής αμφισβήτηση</span></td><td>Συστηματική αντίρρηση και απαξίωση κάθε θέσης.</td><td><ul class="examples"><li>«Δεν έχεις δίκιο ποτέ.»</li><li>«Ό,τι λες είναι λάθος.»</li><li>«Πάλι λες ανοησίες.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#e63946">Κατηγορία / ενοχοποίηση</span></td><td>Ρίψη ευθύνης για κάθε πρόβλημα στο άτομο.</td><td><ul class="examples"><li>«Εσύ φταις που τσακωνόμαστε.»</li><li>«Εσύ κατέστρεψες τη ζωή μου.»</li><li>«Εγώ είμαι έτσι εξαιτίας σου.»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#7b2cbf">Υποτίμηση αξιών / πιστεύω</span></td><td>Μείωση προσωπικών πεποιθήσεων ή αξιών.</td><td><ul class="examples"><li>«Οι ιδέες σου είναι γελοίες.»</li><li>«Μόνο χαζοί πιστεύουν σε αυτά.»</li><li>«Πιστεύεις ακόμα σε αυτά;»</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#1d3557">Φόβος εγκατάλειψης</span></td><td>Απειλές εγκατάλειψης για επιβολή ελέγχου.</td><td><ul class="examples"><li>«Θα μείνεις μόνος σου.»</li><li>«Κανείς δεν θα σε αντέξει.»</li><li>«Θα φύγουν όλοι από κοντά σου.»</li></ul></td></tr>
+    </tbody>
+  </table>
+  <footer><strong>Σημείωση:</strong> Ο πίνακας έχει εκπαιδευτικό σκοπό για αναγνώριση κακοποιητικών μοτίβων λόγου.</footer>
+</div>
+</div>
+<script>
+(function(){
+  const q=document.getElementById('q'), table=document.getElementById('abuse-table'), rows=Array.from(table.tBodies[0].rows), count=document.getElementById('count');
+  const norm=s=> (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+  function filter(){ const term=norm(q.value); let vis=0; rows.forEach(tr=>{ const show=!term||norm(tr.innerText).includes(term); tr.style.display=show?'':'none'; if(show) vis++; }); count.textContent=term?`Εμφανίζονται ${vis} από ${rows.length} κατηγορίες`:`Σύνολο κατηγοριών: ${rows.length}`; }
+  q.addEventListener('input',filter); filter();
+})();
+</script>
+</body></html></script>
+
+      <script type="text/plain" id="tableSrc-en"><!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Abusive Language – Examples Table</title>
+<style>
+  :root {
+    --bg:#0f172a; --text:#e5e7eb; --muted:#cbd5e1; --border:#1f2937; --shadow:0 10px 30px rgba(0,0,0,.35);
+    --c1:#d7263d; --c2:#ef476f; --c3:#f78c6b; --c4:#f9844a; --c5:#c2185b;
+    --c6:#9c27b0; --c7:#6a4c93; --c8:#3a86ff; --c9:#219ebc; --c10:#00b894;
+    --c11:#2a9d8f; --c12:#118ab2; --c13:#fb5607; --c14:#ff006e; --c15:#8d99ae;
+    --c16:#6d28d9; --c17:#4a4e69; --c18:#3d405b; --c19:#457b9d; --c20:#e63946; --c21:#7b2cbf; --c22:#1d3557;
+  }
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:#e5e7eb;background:radial-gradient(1200px 800px at 20% 0%, #1e293b 0%, #0f172a 55%, #0b1228 100%)}
+  .wrapper{max-width:1100px;margin:40px auto 80px;padding:0 20px}
+  header{background:linear-gradient(135deg,#0ea5e9,#22d3ee 40%,#a78bfa);color:#0b1228;border-radius:18px;padding:24px 22px;box-shadow:var(--shadow)}
+  header h1{margin:0 0 6px;font-size:clamp(22px,3.5vw,36px)} header p{margin:0;opacity:.85}
+  .toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0 10px}
+  .search{flex:1 1 320px;background:#0b1020;border:1px solid var(--border);border-radius:12px;padding:10px 14px;color:#e5e7eb;outline:none}
+  .count{opacity:.7;font-size:14px}
+  .panel{background:linear-gradient(180deg,#0b1020,#0b0f1c);border:1px solid var(--border);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}
+  thead th{text-align:left;padding:14px 16px;background:linear-gradient(180deg,#0f172a,#0b1020);position:sticky;top:0;z-index:5;border-bottom:1px solid var(--border);font-weight:700}
+  tbody td{padding:14px 16px;border-bottom:1px solid var(--border);vertical-align:top}
+  tbody tr:nth-child(odd) td{background:#0b1020}
+  tbody tr:nth-child(even) td{background:#0b0f1c}
+  .badge{display:inline-block;padding:6px 10px;border-radius:999px;font-weight:700;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.25);box-shadow:inset 0 -1px 0 rgba(255,255,255,.15), 0 2px 8px rgba(0,0,0,.25);white-space:nowrap}
+  ul.examples{margin:0;padding-left:18px} ul.examples li{margin:6px 0}
+  footer{color:#cbd5e1;font-size:13px;margin-top:14px;padding:12px 16px 20px;line-height:1.6}
+  footer a{color:#22d3ee}
+  @media print{
+    body{background:white;color:black}
+    header{color:black;background:#e2e8f0;box-shadow:none}
+    .toolbar{display:none!important}
+    .panel{border:1px solid #cbd5e1;box-shadow:none}
+    thead th{background:#f1f5f9!important;color:#111827}
+    tbody tr:nth-child(odd) td{background:white!important}
+    tbody tr:nth-child(even) td{background:#f8fafc!important}
+    .badge{color:white!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    footer{color:#334155}
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+<header>
+  <h1>Abusive Language – Examples</h1>
+  <p>Categories, descriptions, and example phrases to help students recognise abusive language patterns in everyday communication.</p>
+</header>
+
+<div class="toolbar" role="region" aria-label="Table tools">
+  <input id="q" class="search" type="search" placeholder="Search categories, descriptions, and examples…" aria-label="Search" />
+  <span id="count" class="count" aria-live="polite"></span>
+</div>
+
+<div class="panel">
+  <table id="abuse-table" aria-describedby="count">
+    <thead><tr><th style="width:26%">Category</th><th style="width:34%">Description</th><th>Example phrases</th></tr></thead>
+    <tbody>
+      <tr><td><span class="badge" style="background:#d7263d">Insults</span></td><td>Direct verbal attacks that devalue the person.</td><td><ul class="examples"><li>“You’re an idiot.”</li><li>“You’re trash.”</li><li>“You’re worthless.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#ef476f">Demeaning remarks</span></td><td>Comments that belittle or systematically devalue.</td><td><ul class="examples"><li>“Wow, wrong again.”</li><li>“Is that all you can do?”</li><li>“You’re completely useless at this.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#f78c6b">Sarcasm / Irony</span></td><td>“Jokes” or comments meant to put someone down.</td><td><ul class="examples"><li>“Bravo, genius!”</li><li>“Sure, they’ll take you seriously with that.”</li><li>“Great idea… for primary school.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#f9844a">Ridicule / Humiliation</span></td><td>Mockery in front of others or public shaming.</td><td><ul class="examples"><li>“Look at him, he can’t even speak.”</li><li>“You’re a joke.”</li><li>“Everyone’s laughing at you.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#c2185b">Threats</span></td><td>Explicit statements that create fear and intimidation.</td><td><ul class="examples"><li>“I’ll make you regret it.”</li><li>“If you leave, you’ll see what happens.”</li><li>“You know what I can do to you.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#9c27b0">Implied threats</span></td><td>Suggestive language that builds a climate of fear.</td><td><ul class="examples"><li>“You’ll see what’s coming…”</li><li>“This won’t end well for you.”</li><li>“You’d better watch it.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#6a4c93">Manipulative language</span></td><td>Guilt or fear used to control behaviour.</td><td><ul class="examples"><li>“If you loved me, you wouldn’t argue.”</li><li>“Because of you I’m miserable.”</li><li>“You disappoint me on purpose.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#3a86ff">Undermining ability</span></td><td>Constantly questioning skills and intelligence.</td><td><ul class="examples"><li>“Without me you’d never manage.”</li><li>“You can’t think for yourself.”</li><li>“You don’t even know the basics.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#219ebc">Invalidation of feelings</span></td><td>Denying, mocking or downplaying emotions.</td><td><ul class="examples"><li>“Stop crying like a baby.”</li><li>“You have no reason to be upset.”</li><li>“You’re exaggerating / imagining things.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#00b894">Appearance shaming</span></td><td>Criticism of looks to devalue the person.</td><td><ul class="examples"><li>“You look awful.”</li><li>“No one will want you like that.”</li><li>“You look like a scarecrow.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#2a9d8f">Silencing / Cutting off</span></td><td>Denying space in conversation; repeated interruptions.</td><td><ul class="examples"><li>“Shut up already.”</li><li>“You don’t know what you’re saying.”</li><li>Constantly interrupting while someone speaks.</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#118ab2">Minimising achievements</span></td><td>Refusing to acknowledge effort and success.</td><td><ul class="examples"><li>“Big deal.”</li><li>“Everyone can do that.”</li><li>“It wasn’t anything special.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#fb5607">Racist / Sexist language</span></td><td>Derogatory stereotypes about gender, origin, etc.</td><td><ul class="examples"><li>“Women aren’t suited for this job.”</li><li>“All … are lazy.”</li><li>“What did you expect from someone like you?”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#ff006e">Comparisons with others</span></td><td>Belittling comparisons to create inferiority.</td><td><ul class="examples"><li>“Your brother is more capable.”</li><li>“Look what others do; you do nothing.”</li><li>“No one else fails like that.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#8d99ae">“Just joking” insults</span></td><td>Sarcasm disguised as humour.</td><td><ul class="examples"><li>“Relax, it’s a joke… you’re a bit dumb though.”</li><li>“It was just a joke, calm down.”</li><li>“You can’t take any humour.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#6d28d9">Gaslighting</span></td><td>Questioning reality; twisting facts.</td><td><ul class="examples"><li>“That never happened.”</li><li>“You’re imagining things.”</li><li>“You’re overreacting / crazy.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#4a4e69">Ignoring / Silent treatment</span></td><td>Deliberate avoidance as a means of control.</td><td><ul class="examples"><li>Purposeful silence to “punish”.</li><li>“You’re not worth talking to.”</li><li>Ghosting / abrupt ending of conversations.</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#3d405b">Contempt / Demeaning tone</span></td><td>Non-verbal cues or tone that belittles.</td><td><ul class="examples"><li>Mocking laughter / raised eyebrows.</li><li>“Give me a break…”</li><li>Derisive tone / eye-roll.</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#457b9d">Constant doubt</span></td><td>Systematically rejecting every point made.</td><td><ul class="examples"><li>“You’re never right.”</li><li>“Everything you say is wrong.”</li><li>“You’re talking nonsense again.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#e63946">Blame / Guilt-tripping</span></td><td>Putting all responsibility for problems on the person.</td><td><ul class="examples"><li>“It’s your fault we fight.”</li><li>“You ruined my life.”</li><li>“I’m like this because of you.”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#7b2cbf">Belittling values / beliefs</span></td><td>Dismissing personal beliefs or cultural values.</td><td><ul class="examples"><li>“Your ideas are ridiculous.”</li><li>“Only fools believe that.”</li><li>“You still believe that?”</li></ul></td></tr>
+      <tr><td><span class="badge" style="background:#1d3557">Fear of abandonment</span></td><td>Threats of leaving to enforce control.</td><td><ul class="examples"><li>“You’ll end up alone.”</li><li>“No one will put up with you.”</li><li>“Everyone will leave you.”</li></ul></td></tr>
+    </tbody>
+  </table>
+  <footer><strong>Note:</strong> This table is for educational use to help recognise abusive language patterns.</footer>
+</div>
+</div>
+<script>
+(function(){
+  const q=document.getElementById('q'), table=document.getElementById('abuse-table'), rows=Array.from(table.tBodies[0].rows), count=document.getElementById('count');
+  const norm=s=> (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+  function filter(){ const term=norm(q.value); let vis=0; rows.forEach(tr=>{ const show=!term||norm(tr.innerText).includes(term); tr.style.display=show?'':'none'; if(show) vis++; }); count.textContent=term?`Showing ${vis} of ${rows.length} categories`:`Total categories: ${rows.length}`; }
+  q.addEventListener('input',filter); filter();
+})();
+</script>
+</body></html></script>
+    </section>
+
+    <footer id="pageFooter" class="page-footer">✨✍️ Επιμέλεια: Παναγιώτης Δόμβρος, Εκπαιδευτικός Αγγλικής Γλώσσας - Θεατρολόγος, Διευθυντής 1ου Γυμνασίου Πυλαίας © 2025✍️✨</footer>
+  </div>
+
+  <script>
+    /* -------- i18n -------- */
+    const I18N = {
+      el:{
+        title:"Εντοπισμός Κακοποιητικής Γλώσσας",
+        intro:"Διάβασε το κείμενο και <strong>πάτησε ή σύρε</strong> πάνω από τις λέξεις που θεωρείς κακοποιητικές. Δουλεύει με ποντίκι, αφή ή γραφίδα.",
+        activity:"Δραστηριότητα", table:"Πίνακας", text:"Κείμενο:",
+        reset:"Επαναφορά", check:"Έλεγχος", reveal:"Λύσεις",
+        legendSel:"Επιλογή μαθητή", legendSol:"Σωστή φράση",
+        credit:"Παναγιώτης Δόμβρος, Εκπαιδευτικός Αγγλικής Γλώσσας - Θεατρολόγος,",
+        footer:"✨✍️ Επιμέλεια: Παναγιώτης Δόμβρος, Εκπαιδευτικός Αγγλικής Γλώσσας - Θεατρολόγος, Διευθυντής 1ου Γυμνασίου Πυλαίας © 2025✍️✨"
+      },
+      en:{
+        title:"Abusive Language Detection",
+        intro:"Read the text and <strong>click or drag</strong> over the words you consider abusive. Works with mouse, touch, or stylus.",
+        activity:"Activity", table:"Table", text:"Text:",
+        reset:"Reset", check:"Check", reveal:"Reveal",
+        legendSel:"Student selection", legendSol:"Correct phrase",
+        credit:"Panagiotis Domvros, English Language Teacher – Drama Teacher,",
+        footer:"✨✍️ Curated by: Panagiotis Domvros, English Language Teacher – Drama Teacher, Headteacher, 1st Gymnasium of Pylaia © 2025✍️✨"
+      }
+    };
+    let LANG = localStorage.getItem('lang') || 'el';
+
+    /* ---------- Theme handling (Dark/Light) ---------- */
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    let THEME = localStorage.getItem('theme') || (prefersDark ? 'dark' : 'light');
+
+    function applyIframeTheme(t){
+      const frame = document.getElementById('tableFrame');
+      if(!frame || !frame.contentDocument) return;
+      const doc = frame.contentDocument;
+      let style = doc.getElementById('themeOverride');
+      if(!style){ style = doc.createElement('style'); style.id='themeOverride'; doc.head.appendChild(style); }
+      style.textContent = (t === 'light') ? `
+        :root{ --text:#0b1228; --muted:#334155; --border:#e5e7eb; }
+        body{ background:#ffffff !important; color:#0b1228 !important; }
+        header{ background:#e2e8f0 !important; color:#0b1228 !important; box-shadow:none !important; }
+        .panel{ background:#ffffff !important; border-color:#e5e7eb !important; box-shadow:none !important; }
+        thead th{ background:#f1f5f9 !important; color:#0b1228 !important; border-bottom-color:#e5e7eb !important; }
+        tbody tr:nth-child(odd) td{ background:#ffffff !important; }
+        tbody tr:nth-child(even) td{ background:#f8fafc !important; }
+        .search{ background:#ffffff !important; color:#0b1228 !important; border-color:#e5e7eb !important; }
+      ` : ``;
+    }
+
+    function setTheme(t){
+      THEME = t;
+      document.body.classList.toggle('theme-light', t === 'light');
+      document.body.classList.toggle('theme-dark',  t === 'dark');
+      const btn = document.getElementById('btnTheme');
+      if(btn){
+        btn.textContent = (t === 'light') ? '🌙 Dark' : '☀️ Light';
+        btn.setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
+      }
+      localStorage.setItem('theme', t);
+      applyIframeTheme(t);
+    }
+
+    function toggleTheme(){ setTheme(THEME === 'light' ? 'dark' : 'light'); }
+
+    /* ------------------- 20 texts EL/EN ------------------- */
+    const TEXTS = {
+      el: [
+        { title:"1. Η Ομάδα Εργασίας (Σχολείο)",
+          body:`Η αίθουσα μελέτης ήταν γεμάτη θόρυβο καθώς οι μαθητές δούλευαν σε ομάδες. Η Μαρία διάβαζε αποσπάσματα από το βιβλίο, ο Αντώνης έγραφε στον υπολογιστή και η Σοφία σημείωνε ιδέες. «Σκέφτηκα να βάλουμε ένα παράδειγμα από την καθημερινή ζωή», είπε η Σοφία. Η Μαρία έγνεψε καταφατικά: «Ναι, θα βοηθήσει να το καταλάβουν όλοι πιο εύκολα.» Ο Αντώνης ανασήκωσε τα φρύδια. «Ε, εντάξει, αλλά μη γράφουμε σεντόνια. Πάντα τα περιπλέκεις όλα και στο τέλος δεν βγαίνει τίποτα.» Η Σοφία χαμήλωσε τα μάτια στο τετράδιό της. Η Μαρία προσπάθησε να συνεχίσει τη συζήτηση, μιλώντας για τη διαφάνεια που είχαν να φτιάξουν. Για λίγα λεπτά η ατμόσφαιρα χαλάρωσε, αλλά η Σοφία μιλούσε όλο και λιγότερο, μέχρι που περιορίστηκε μόνο στο να ακούει.`,
+          key:["μη γραφουμε σεντονια","παντα τα περιπλεκεις ολα","δεν βγαινει τιποτα"]
+        },
+        { title:"2. Η Παρουσίαση (Σχολείο)",
+          body:`Την επόμενη μέρα, η τάξη είχε παρουσιάσεις. Ο Γιώργος σηκώθηκε μπροστά και άρχισε να μιλάει για το θέμα του. Η φωνή του έτρεμε, αλλά είχε ετοιμαστεί καλά. «Και έτσι βλέπουμε ότι η κλιματική αλλαγή…» είπε, όταν άκουσε ψιθύρους από το πίσω θρανίο. «Πάλι ανοησίες λέει», μουρμούρισε ο Νίκος αρκετά δυνατά ώστε να ακουστεί. «Δεν αξίζει καν να τον ακούμε.» Μερικοί συμμαθητές γέλασαν, ενώ άλλοι κοίταξαν αμήχανα. Ο Γιώργος ένιωσε τα μάγουλά του να καίνε, αλλά συνέχισε μέχρι το τέλος. Όταν κάθισε, δεν άκουσε τα συγχαρητήρια που του έδωσαν δυο φίλοι· μέσα του είχε κολλήσει μόνο η φράση που τον πλήγωσε.`,
+          key:["παλι ανοησιες λεει","δεν αξιζει καν να τον ακουμε"]
+        },
+        { title:"3. Στο Διάλειμμα (Σχολείο)",
+          body:`Κατά τη διάρκεια του διαλείμματος, η Ελένη έδειχνε σε δύο συμμαθητές φωτογραφίες από μια εκδρομή. «Περάσαμε υπέροχα!» είπε. Ο Κώστας χαμογέλασε ειρωνικά: «Όλο φωτογραφίες ανεβάζεις. Μάλλον νομίζεις ότι είσαι μοντέλο. Με τόσα φίλτρα, σε λίγο δεν θα σε αναγνωρίζει κανείς.» Η Ελένη προσπάθησε να γελάσει, αλλά έκλεισε το κινητό και σώπασε.`,
+          key:["νομιζεις οτι εισαι μοντελο","με τοσα φιλτρα"]
+        },
+        { title:"4. Το Διαγώνισμα (Σχολείο)",
+          body:`Ο καθηγητής μοίρασε τα γραπτά. Η Μαρία πήρε 19, ο Πέτρος 17 και ο Δημήτρης 11. «Μπράβο!» είπε η Μαρία στον Πέτρο. Ο Νίκος γέλασε κοιτάζοντας τον Δημήτρη: «Πάλι χάλια; Είσαι ο χειρότερος της τάξης. Δεν θα περάσεις ποτέ έτσι.» Ο Δημήτρης έβαλε το γραπτό στην τσάντα του και σώπασε.`,
+          key:["εισαι ο χειροτερος της ταξης","δεν θα περασεις ποτε"]
+        },
+        { title:"5. Η Θεατρική Πρόβα (Σχολείο)",
+          body:`Η ομάδα θεάτρου ετοιμαζόταν για το φεστιβάλ. «Θέλω να δοκιμάσω για τον κεντρικό ρόλο», είπε η Άννα. Μόλις άρχισε να διαβάζει, ακούστηκε: «Με αυτή τη φωνή; Το κοινό θα γελάει.» Η Άννα συνέχισε, αλλά η αυτοπεποίθησή της είχε ήδη πληγωθεί.`,
+          key:["με αυτη τη φωνη","το κοινο θα γελαει"]
+        },
+        { title:"6. Το Επιτραπέζιο (Παρέα)",
+          body:`Η παρέα έπαιζε επιτραπέζιο. Η Μαρία δίσταζε με τους κανόνες. «Μπορείς να με βοηθήσεις;» ρώτησε τον Γιάννη. Εκείνος γέλασε: «Πάντα χρειάζεσαι βοήθεια. Ούτε στα παιχνίδια δεν μπορείς να τα καταφέρεις μόνη σου.»`,
+          key:["παντα χρειαζεσαι βοηθεια","ουτε στα παιχνιδια"]
+        },
+        { title:"7. Η Καφετέρια (Παρέα)",
+          body:`Στην καφετέρια, ο Δημήτρης μιλούσε για κάμπινγκ. «Ωραία ιδέα», είπε η Σοφία. Ο Κώστας: «Σκηνή; Εσύ ούτε καρφί δεν μπορείς να βάλεις. Θα κοιμάστε στο χώμα σαν χαμένοι.»`,
+          key:["ουτε καρφι δεν μπορεις να βαλεις","σαν χαμενοι"]
+        },
+        { title:"8. Μετά τον Αγώνα (Παρέα)",
+          body:`Μετά τον αγώνα, ο Γιώργος: «Έπαιξα καλύτερα σήμερα». Ο Νίκος: «Ναι καλά… χωρίς εμάς δεν κάνεις τίποτα.»`,
+          key:["χωρις εμας δεν κανεις τιποτα"]
+        },
+        { title:"9. Το Βίντεο (Παρέα)",
+          body:`Η Σοφία είχε περάσει ολόκληρο το απόγευμα να μοντάρει ένα μικρό βίντεο από τη σχολική εκδρομή. Έκοψε σκηνές, έβαλε μουσική και λεζάντες, κι όταν επιτέλους το ανέβασε, ένιωσε περήφανη. Το βράδυ το έδειξε στην παρέα. «Μάζεψε ήδη 200 likes!» είπε χαμογελώντας. Η Μαρία τής έδωσε high-five. Ο Αντώνης όμως έγειρε πίσω: «Ε, σιγά… όλοι παίρνουν likes. Μην νομίζεις ότι είσαι κάτι σπουδαίο.» Η Σοφία μάζεψε το κινητό και σώπασε.`,
+          key:["μην νομιζεις οτι εισαι κατι σπουδαιο"]
+        },
+        { title:"10. Η Βόλτα (Παρέα)",
+          body:`Στη βόλτα, η Μαρίνα χάθηκε λίγο. Ο Νίκος γέλασε: «Απίστευτη… ακόμα και σε βόλτα χάνεσαι. Τι άχρηστη!»`,
+          key:["τι αχρηστη"]
+        },
+        { title:"11. Στο Δείπνο (Οικογένεια)",
+          body:`Η Κατερίνα κέρδισε διαγωνισμό ποίησης. Ο πατέρας: «Ποίηση; Σιγά το κατόρθωμα. Με αυτά δεν βρίσκεις δουλειά. Χάσιμο χρόνου.»`,
+          key:["σιγα το κατορθωμα","χασιμο χρονου"]
+        },
+        { title:"12. Η Εκδρομή (Οικογένεια)",
+          body:`Η Άννα έφερε παγούρια για όλους. Ο Πέτρος: «Σιγά μη κουβαλήσεις. Σε τρεις ώρες θα κλαις πως κουράστηκες.»`,
+          key:["σε τρεις ωρες θα κλαις"]
+        },
+        { title:"13. Το Διάβασμα (Οικογένεια)",
+          body:`Η Ελένη έλυσε άσκηση. Ο πατέρας: «Αν θες Πολυτεχνείο, γίνε πιο έξυπνη. Έτσι όπως πας, θα καταλήξεις ταμίας.»`,
+          key:["πρεπει να γινεις πιο εξυπνη","θα καταληξεις ταμιας"]
+        },
+        { title:"14. Το Σαββατοκύριακο (Οικογένεια)",
+          body:`Η Μαρίνα κουρασμένη. Ο πατέρας: «Όλο παράπονα είσαι… Καλύτερα να μην έρχεσαι μαζί μας καθόλου.»`,
+          key:["ολο παραπονα εισαι","καλυτερα να μην ερχεσαι μαζι μας καθολου"]
+        },
+        { title:"15. Η Σπουδή (Οικογένεια)",
+          body:`Η Άγγελα παίζει πιάνο. Ο Γιώργος: «Σαν γάτα που πατάει πλήκτρα ακούγεσαι.»`,
+          key:["σαν γατα που παταει πληκτρα"]
+        },
+        { title:"16. Στην Προπόνηση (Αθλητισμός)",
+          body:`Η ομάδα μπάσκετ ζεσταινόταν πριν τα τρίποντα. Ο Νίκος: «Σιγά σιγά τα βελτιώνω». Ο Μάριος: «Αν αυτό είναι βελτίωση… είσαι βάρος για την ομάδα.»`,
+          key:["εισαι βαρος για την ομαδα"]
+        },
+        { title:"17. Το Σχέδιο για Μπάντα (Χόμπι)",
+          body:`Ο Γιάννης πρότεινε μπάντα. Ο Πέτρος: «Μπράβο, τολμηρή… αλλά η φωνή σου είναι μάλλον για μπάνιο, όχι για σκηνή.»`,
+          key:["η φωνη σου ειναι μαλλον για μπανιο"]
+        },
+        { title:"18. Η Κολύμβηση (Αθλητισμός)",
+          body:`Στο κολυμβητήριο, κάποιος γέλασε: «Πρόσεχε μην πνιγείς! Όλο φοβάσαι, σαν μικρό παιδί είσαι.»`,
+          key:["ολο φοβασαι","σαν μικρο παιδι εισαι"]
+        },
+        { title:"19. Η Ζωγραφιά (Χόμπι)",
+          body:`Η Ελένη δούλευε αφίσα. Συμμαθητής: «Α, πάλι παιδικές ζωγραφιές; Στην ηλικία σου σοβαρά πράγματα, όχι χαζομάρες.»`,
+          key:["παιδικες ζωγραφιες","οχι χαζομαρες"]
+        },
+        { title:"20. Ο Αγώνας Τένις (Αθλητισμός)",
+          body:`Ο Δημήτρης έκανε λάθος. Ξάδερφος: «Δεν το ’χεις καθόλου. Καλύτερα να πας να παίξεις κουτσό.»`,
+          key:["δεν το χεις καθολου","να παιξεις κουτσο"]
+        }
+      ],
+      en: [
+        { title:"1. The Study Group (School)",
+          body:`The study room buzzed while students worked in groups. Mary read passages, Anthony typed, and Sophie noted ideas. “I thought we could add a real-life example,” Sophie said. Mary nodded: “Yes, it’ll help everyone understand.” Anthony raised an eyebrow. “Okay, but don’t write walls of text. You always complicate everything and in the end nothing comes out of it.” Sophie lowered her eyes to her notebook. Mary tried to keep the conversation going about the slide they had to make. For a few minutes the mood eased, but Sophie spoke less and less until she only listened.`,
+          key:["dont write walls of text","you always complicate everything","nothing comes out of it"]
+        },
+        { title:"2. The Presentation (School)",
+          body:`The next day the class had presentations. George stood up and began to speak. His voice trembled but he was prepared. “And so we see that climate change…” he said, when whispers rose from the back. “Talking nonsense again,” Nick muttered loud enough to hear. “He’s not even worth listening to.” Some students laughed; others looked uneasy. George kept going, but the sentence stuck with him.`,
+          key:["talking nonsense again","hes not even worth listening to"]
+        },
+        { title:"3. At Break (School)",
+          body:`During break, Helen showed two classmates photos from a trip. “We had a great time!” she said. Costa smirked. “You keep posting photos. You think you’re a model or something. With so many filters, soon no one will recognise you.” Helen tried to laugh but put the phone away and went quiet.`,
+          key:["you think youre a model","with so many filters"]
+        },
+        { title:"4. The Test (School)",
+          body:`The teacher handed back the tests. Mary got 19, Peter 17, and Dimitri 11. “Well done!” Mary told Peter. Nick laughed at Dimitri. “Bad again? You’re the worst in the class. You’ll never pass like that.” Dimitri slid the paper into his bag and fell silent.`,
+          key:["youre the worst in the class","youll never pass"]
+        },
+        { title:"5. Rehearsal (School)",
+          body:`The theatre group prepared for the festival. “I’d like to try for the lead,” Anna said. As she began reading, someone whispered, “With that voice? The audience will laugh.” Anna continued, but her confidence was dented.`,
+          key:["with that voice","the audience will laugh"]
+        },
+        { title:"6. The Board Game (Friends)",
+          body:`They were playing a board game. Mary hesitated with the rules. “Can you help me?” she asked John. He chuckled: “You always need help. You can’t even handle games on your own.”`,
+          key:["you always need help","you cant even handle games on your own"]
+        },
+        { title:"7. The Café (Friends)",
+          body:`At the café, Dimitri spoke about camping. “Great idea,” Sophie said. Costa laughed: “A tent? You can’t even put a stake in the ground. You’ll end up sleeping on the dirt like losers.”`,
+          key:["you cant even put a stake in the ground","like losers"]
+        },
+        { title:"8. After the Match (Friends)",
+          body:`After a friendly game, George wiped sweat from his brow. “I think I played better today,” he said. Nick shook his head: “Yeah right. Without us you can’t do anything.” The mood grew heavy.`,
+          key:["without us you cant do anything"]
+        },
+        { title:"9. The Video (Friends)",
+          body:`Sophie spent the afternoon editing a short clip from the school trip—music, captions, cuts. That evening she showed it to her friends. “It already has 200 likes!” she smiled. Mary high-fived her. Anthony leaned back: “Please… everyone gets likes. Don’t think you’re something special.” Some laughed awkwardly. Sophie pocketed her phone and stared at the floor.`,
+          key:["dont think youre something special"]
+        },
+        { title:"10. The Walk (Friends)",
+          body:`While walking in the city centre, Marina got a little lost. Nick burst out laughing: “Unbelievable… you even get lost on a walk. You’re so useless.” She forced a smile and went quiet.`,
+          key:["youre so useless"]
+        },
+        { title:"11. At Dinner (Family)",
+          body:`At dinner, Catherine shared she’d won a poetry contest. Her father smirked: “Poetry? Big deal. You’ll never get a job with that. What a waste of time.” The table went cold.`,
+          key:["big deal","waste of time"]
+        },
+        { title:"12. The Hike (Family)",
+          body:`On Saturday the family went hiking. Anna had packed snacks and water. “I brought a bottle for everyone,” she said. Her brother Peter sneered: “As if you’ll carry anything. In three hours you’ll be crying that you’re tired.”`,
+          key:["in three hours youll be crying"]
+        },
+        { title:"13. Studying (Family)",
+          body:`Helen solved a maths problem and showed her father. “I think I’ve got it this time!” she said. He glanced and smirked: “If you want engineering, you need to get smarter. At this rate you’ll end up a cashier.” Helen felt a knot in her stomach and kept writing.`,
+          key:["you need to get smarter","youll end up a cashier"]
+        },
+        { title:"14. The Weekend (Family)",
+          body:`The family discussed the weekend. Marina, tired, said she might stay home. Her father frowned: “You’re always complaining. You’ve become like your gran—bored with everything. Better not come with us at all.”`,
+          key:["youre always complaining","better not come with us at all"]
+        },
+        { title:"15. Practice (Family)",
+          body:`Angela had been taking piano lessons for three months and practised every afternoon. Her brother George looked up: “You sound like a cat walking on keys.” She closed the lid quietly.`,
+          key:["you sound like a cat walking on keys"]
+        },
+        { title:"16. Training (Sports)",
+          body:`The basketball team warmed up before three-point drills. “I’m getting better bit by bit,” Nick said. Marcus half-smiled: “If that’s improvement, you’re a burden to the team.” Nick kept shooting, trying to remember his form instead of the words.`,
+          key:["youre a burden to the team"]
+        },
+        { title:"17. Band Plan (Hobby)",
+          body:`John suggested starting a band. “Mary sings, Peter has drums.” Mary smiled shyly. Peter laughed: “Bold of you… but your voice is for the shower, not the stage.” The room fell quiet.`,
+          key:["your voice is for the shower not the stage"]
+        },
+        { title:"18. Swimming (Sports)",
+          body:`At the pool, Anna hesitated on the block. “You can do it,” the coach said. A classmate laughed: “Careful you don’t drown! You’re always scared, like a little kid.” Anna dived and reached the wall, but the joy faded.`,
+          key:["youre always scared","like a little kid"]
+        },
+        { title:"19. The Drawing (Hobby)",
+          body:`Helen worked on a poster idea at her desk. A classmate walked by: “Childish drawings again? At your age you should draw serious things, not silly stuff.” She pulled the paper closer and kept working.`,
+          key:["childish drawings","not silly stuff"]
+        },
+        { title:"20. The Tennis Match (Sports)",
+          body:`Dimitri missed a backhand. His cousin laughed: “You don’t have it at all. Instead of tennis, go play hopscotch.” Dimitri changed the ball and kept going, thinking about asking for more supportive practice next time.`,
+          key:["you dont have it at all","go play hopscotch"]
+        }
+      ]
+    };
+
+    /* ------------------- State ------------------- */
+    let currentIndex = 0;
+    let tokens = [];
+    let wordMap = [];
+    let selected = new Set();
+    let solutions = [];
+    let dragging = false;
+    let dragMode = 'add';
+    let eventsBound = false;
+
+    const elLang = document.getElementById('langSelect');
+    const elHdrTitle = document.getElementById('hdrTitle');
+    const elHdrIntro = document.getElementById('hdrIntro');
+    const elTabAct = document.getElementById('tab-activity');
+    const elTabTbl = document.getElementById('tab-table');
+    const elLblText = document.getElementById('lblText');
+    const elLgSel = document.getElementById('lgSel');
+    const elLgSol = document.getElementById('lgSol');
+    const elCredit = document.getElementById('creditLine');
+    const elFooter = document.getElementById('pageFooter');
+
+    const elTextSelect = document.getElementById('textSelect');
+    const elTextArea = document.getElementById('textArea');
+    const elStats = document.getElementById('stats');
+    const elExport = document.getElementById('exportBox');
+
+    function applyI18N(){
+      const t = I18N[LANG];
+      elHdrTitle.textContent = t.title;
+      elHdrIntro.innerHTML = t.intro;
+      elTabAct.textContent = t.activity;
+      elTabTbl.textContent = t.table;
+      elLblText.textContent = t.text;
+      document.getElementById('btnReset').textContent = t.reset;
+      document.getElementById('btnCheck').textContent = t.check;
+      document.getElementById('btnReveal').textContent = t.reveal;
+      elLgSel.textContent = t.legendSel;
+      elLgSol.textContent = t.legendSol;
+      elCredit.textContent = t.credit;
+      elFooter.textContent = t.footer;
+      document.title = (LANG==='el')
+        ? "Εντοπισμός Κακοποιητικής Γλώσσας – Δραστηριότητα"
+        : "Abusive Language Detection – Activity";
+    }
+
+    function fillDropdown(){
+      elTextSelect.innerHTML='';
+      TEXTS[LANG].forEach((t,i)=>{
+        const opt=document.createElement('option');
+        opt.value=i; opt.textContent=t.title;
+        elTextSelect.appendChild(opt);
+      });
+      elTextSelect.value = '0';
+    }
+
+    elLang.value = LANG;
+
+    function normalize(str){
+      return (str||'')
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+        .replace(/[’']/g,'') // remove apostrophes so "don't" -> "dont"
+        .replace(/[«»“”]/g,'')
+        .replace(/\s+/g,' ')
+        .trim();
+    }
+    function isWordChar(ch){
+      if(!ch) return false;
+      const cp = ch.codePointAt(0);
+      if(ch==="'" || ch==="’") return true;
+      if(cp>=48 && cp<=57) return true; // digits
+      if((cp>=65 && cp<=90) || (cp>=97 && cp<=122)) return true; // latin
+      if((cp>=0x0370 && cp<=0x03FF) || (cp>=0x1F00 && cp<=0x1FFF)) return true; // greek
+      return false;
+    }
+    function tokenize(text){
+      const toks=[]; wordMap=[];
+      let buf=''; let sep='';
+      const flushWord=()=>{ if(buf){ toks.push({text:buf,type:'word',norm:normalize(buf)}); wordMap.push(toks.length-1); buf=''; } };
+      const flushSep =()=>{ if(sep){ toks.push({text:sep,type:'sep',norm:''}); sep=''; } };
+      for(const ch of text){ if(isWordChar(ch)){ if(sep) flushSep(); buf+=ch; } else { if(buf) flushWord(); sep+=ch; } }
+      flushWord(); flushSep(); return toks;
+    }
+
+    function render(){
+      elTextArea.innerHTML='';
+      const p = document.createElement('p'); p.className='paragraph';
+      const frag = document.createDocumentFragment();
+      tokens.forEach((tok,idx)=>{
+        const span=document.createElement('span');
+        span.textContent=tok.text;
+        if(tok.type==='word'){
+          span.className='token word'; span.dataset.idx=idx;
+          if(selected.has(idx)) span.classList.add('selected');
+          if(elTextArea.dataset.reveal === '1' && isTokenInSolution(idx)) span.classList.add('solution');
+        } else { span.className='token'; }
+        frag.appendChild(span);
+      });
+      p.appendChild(frag); elTextArea.appendChild(p);
+      bindTokenEvents(); updateStats();
+    }
+
+    function bindTokenEvents(){
+      if(eventsBound) return; eventsBound = true;
+      // drag-select with pointer events (mouse/touch/pen)
+      elTextArea.addEventListener('pointerdown', (e)=>{
+        const word = e.target.closest('.token.word'); if(!word) return; e.preventDefault();
+        dragging = true; const idx = +word.dataset.idx;
+        dragMode = selected.has(idx) ? 'remove' : 'add';
+        applySelection(idx);
+      });
+      document.addEventListener('pointermove', (e)=>{
+        if(!dragging) return;
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const word = el && el.closest ? el.closest('.token.word') : null;
+        if(word){ applySelection(+word.dataset.idx); }
+      });
+      document.addEventListener('pointerup', ()=>{ dragging=false; });
+      // single click toggle
+      elTextArea.addEventListener('click', (e)=>{
+        if(dragging) return;
+        const word = e.target.closest('.token.word'); if(!word) return;
+        const idx = +word.dataset.idx;
+        dragMode = selected.has(idx) ? 'remove' : 'add';
+        applySelection(idx);
+      });
+    }
+
+    function applySelection(idx){
+      if(tokens[idx]?.type!=='word') return;
+      if(dragMode==='add'){ selected.add(idx); } else { selected.delete(idx); }
+      const el = elTextArea.querySelector(`.token.word[data-idx="${idx}"]`);
+      if(el){ el.classList.toggle('selected', selected.has(idx)); }
+      evaluateLive(); updateStats();
+    }
+
+    function evaluateLive(){
+      elTextArea.querySelectorAll('.token.word.good, .token.word.bad').forEach(el=> el.classList.remove('good','bad'));
+      selected.forEach(idx=>{
+        const ok = isTokenInSolution(idx);
+        const el = elTextArea.querySelector(`.token.word[data-idx="${idx}"]`);
+        if(!el) return;
+        el.classList.add(ok ? 'good' : 'bad');
+      });
+      try{ if(navigator.vibrate) navigator.vibrate(5); }catch{}
+    }
+
+    function isTokenInSolution(idx){ return solutions.some(r=> idx>=r.start && idx<=r.end); }
+
+    function computeSolutions(){
+      solutions = [];
+      const words = wordMap.map(i=>tokens[i].norm);
+      const phrases = TEXTS[LANG][currentIndex].key || [];
+      phrases.forEach(phrase=>{
+        const pWords = normalize(phrase).split(' ').filter(Boolean);
+        for(let i=0;i<=words.length - pWords.length; i++){
+          let ok=true; for(let j=0;j<pWords.length;j++){ if(words[i+j]!==pWords[j]){ ok=false; break; } }
+          if(ok){ const start=wordMap[i]; const end=wordMap[i+pWords.length-1]; solutions.push({start,end}); i+=pWords.length-1; }
+        }
+      });
+    }
+
+    function iou(a,b){ const s=Math.max(a.start,b.start), e=Math.min(a.end,b.end); const inter=Math.max(0,e-s+1);
+      const lenA=a.end-a.start+1, lenB=b.end-b.start+1, union=lenA+lenB-inter; return union>0? inter/union : 0; }
+
+    function getStudentRanges(){
+      const sorted=[...selected].sort((a,b)=>a-b); const ranges=[];
+      for(let i=0;i<sorted.length;i++){ let s=sorted[i], e=s; while(i+1<sorted.length && sorted[i+1]===e+1){ e=sorted[++i]; } ranges.push({start:s,end:e}); }
+      return ranges;
+    }
+
+    function checkScore(){
+      const student=getStudentRanges(); let correct=0; const matched=new Set();
+      solutions.forEach((sol,si)=>{ const hit = student.some(st=> iou(sol,st) >= 0.6); if(hit){ correct++; matched.add(si); } });
+      const total=solutions.length;
+      const msg = (LANG==='el')
+        ? (total>0 ? `Σκορ: ${correct} / ${total} σωστές φράσεις` : 'Δεν υπάρχουν προκαθορισμένες λύσεις.')
+        : (total>0 ? `Score: ${correct} / ${total} correct phrases` : 'No preset solutions for this text.');
+      elTextArea.querySelectorAll('.token.word').forEach(el=> el.classList.remove('hint'));
+      solutions.forEach((sol,si)=>{ if(!matched.has(si)){ for(let i=sol.start;i<=sol.end;i++){ const el=elTextArea.querySelector(`.token.word[data-idx="${i}"]`); if(el) el.classList.add('hint'); } } });
+      // We keep stats line hidden overall; message still updates for screen readers.
+      elStats.textContent = msg; exportProgress();
+    }
+
+    function updateStats(){
+      // Kept minimal/hidden as per earlier request
+      let good=0, bad=0; selected.forEach(idx=>{ if(isTokenInSolution(idx)) good++; else bad++; });
+      elStats.textContent = `Sel: ${selected.size} (✓ ${good}, ✗ ${bad}) — Keys: ${solutions.length}`;
+    }
+
+    function resetSelection(){
+      selected.clear();
+      elTextArea.querySelectorAll('.token.word.selected,.token.word.good,.token.word.bad,.token.word.hint,.token.word.solution')
+        .forEach(el=> el.classList.remove('selected','good','bad','hint','solution'));
+      elTextArea.dataset.reveal = '0';
+      updateStats(); exportProgress();
+    }
+
+    function revealToggle(){
+      const showing = elTextArea.dataset.reveal === '1';
+      elTextArea.dataset.reveal = showing ? '0' : '1';
+      elTextArea.querySelectorAll('.token.word').forEach((el)=>{
+        const idx = +el.dataset.idx; const inSol = isTokenInSolution(idx);
+        el.classList.toggle('solution', !showing && inSol); if(showing){ el.classList.remove('hint'); }
+      });
+    }
+
+    function exportProgress(){
+      const out = { lang: LANG, index: currentIndex, title: TEXTS[LANG][currentIndex].title, selected: [...selected.values()].sort((a,b)=>a-b), solutions, time: new Date().toISOString() };
+      if(elExport) elExport.value = JSON.stringify(out, null, 2);
+    }
+
+    function load(i){
+      currentIndex = i; selected.clear(); elTextArea.dataset.reveal = '0';
+      tokens = tokenize(TEXTS[LANG][i].body); computeSolutions(); render(); exportProgress();
+    }
+
+    /* Buttons */
+    document.getElementById('btnReset').addEventListener('click', resetSelection);
+    document.getElementById('btnCheck').addEventListener('click', checkScore);
+    document.getElementById('btnReveal').addEventListener('click', revealToggle);
+    document.getElementById('btnExport')?.addEventListener('click', exportProgress);
+    document.getElementById('btnCopy')?.addEventListener('click', ()=>{ elExport.select(); document.execCommand('copy'); });
+    document.getElementById('textSelect').addEventListener('change', e=> load(+e.target.value));
+    document.getElementById('btnTheme').addEventListener('click', toggleTheme);
+
+    /* Tabs + table per language */
+    const tabAct = document.getElementById('tab-activity');
+    const tabTbl = document.getElementById('tab-table');
+    const sectionAct = document.getElementById('section-activity');
+    const sectionTbl = document.getElementById('section-table');
+    const tableFrame = document.getElementById('tableFrame');
+
+    function getTableSrc(){
+      const el = document.getElementById('tableSrc-'+LANG);
+      return (el?.textContent || '').trim();
+    }
+    function showTab(name){
+      if(name==='table'){
+        sectionAct.style.display='none';
+        sectionTbl.style.display='block';
+        tabAct.classList.remove('active');
+        tabTbl.classList.add('active');
+        tableFrame.srcdoc = getTableSrc() || '<!doctype html><meta charset="utf-8"><title>Table</title><body style="font:16px system-ui;padding:24px">No table content found.</body>';
+        tableFrame.onload = () => applyIframeTheme(THEME);
+      } else {
+        sectionTbl.style.display='none';
+        sectionAct.style.display='block';
+        tabTbl.classList.remove('active');
+        tabAct.classList.add('active');
+      }
+    }
+    tabAct.addEventListener('click', ()=> showTab('activity'));
+    tabTbl.addEventListener('click', ()=> showTab('table'));
+
+    /* Language change */
+    elLang.addEventListener('change', e=>{
+      LANG = e.target.value; localStorage.setItem('lang', LANG);
+      applyI18N(); fillDropdown(); load(0);
+      if(sectionTbl.style.display==='block'){ tableFrame.srcdoc = getTableSrc(); tableFrame.onload = () => applyIframeTheme(THEME); }
+    });
+
+    /* Initial load */
+    applyI18N(); fillDropdown(); load(0);
+    setTheme(THEME);
+  </script>
+</body>
+</html>
